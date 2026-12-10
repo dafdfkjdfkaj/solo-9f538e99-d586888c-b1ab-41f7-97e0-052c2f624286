@@ -1,0 +1,7 @@
+.git
+**__pycache__/
+**/*.pyc
+data/state.json
+data/*.tmp
+data/*.broken
+.pytest_cache/

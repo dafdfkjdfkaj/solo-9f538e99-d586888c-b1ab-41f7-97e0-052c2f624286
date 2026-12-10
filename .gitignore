@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+# 运行时状态（由服务写入；交付时保持干净的初态）
+data/state.json
+data/*.tmp
+data/*.broken
+# 临时自检目录
+/tmp/solo-check.*

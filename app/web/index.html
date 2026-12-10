@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>真空管脱氢检漏 · 网页签放台</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark"> vac·sign </div>
+    <div>
+      <h1>真空管表层脱氢 · 微漏反演签放台</h1>
+      <p class="subtitle">壁 [0,1]² ｜ 芯 [1/4,3/4]²（D芯=0.02，余 D=1）｜ c<sub>t</sub>=∇·(D∇c) ｜ x=0 通量 q=2(c−p) ｜ 0.1p<sub>t</sub>=∫qdy−Sp+L</p>
+    </div>
+  </div>
+  <div class="top-controls">
+    <div class="grid-switch" role="group" aria-label="网格阶数">
+      <span class="grid-label">网格</span>
+      <button id="grid32" class="grid-btn" data-grid="32">32 阶</button>
+      <button id="grid64" class="grid-btn active" data-grid="64">64 阶·细格判定</button>
+    </div>
+    <button id="btnReset" class="btn btn-ghost" title="复位到初态 c=p=1, L=0（保留网格）">↺ 复位</button>
+    <button id="btnCalib" class="btn btn-accent">▶ 标定序列自检</button>
+  </div>
+</header>
+
+<section class="status-strip" id="statusStrip">
+  <div class="stat">
+    <span class="stat-label">当前腔压 p</span>
+    <span class="stat-value" id="stP">1.0000</span>
+    <span class="stat-unit">（初态 1）</span>
+  </div>
+  <div class="stat">
+    <span class="stat-label">存定漏率 L</span>
+    <span class="stat-value" id="stL">0.0000</span>
+    <span class="stat-unit">合格线 ≤ 0.012</span>
+  </div>
+  <div class="stat">
+    <span class="stat-label">签放状态</span>
+    <span class="badge badge-unchecked" id="stVerdict">未检</span>
+  </div>
+  <div class="stat">
+    <span class="stat-label">质量收支残差</span>
+    <span class="stat-value small" id="stBalance">—</span>
+    <span class="stat-unit">要求 ≤ 1e-7</span>
+  </div>
+  <div class="stat">
+    <span class="stat-label">求解后端 / 网格</span>
+    <span class="stat-value small" id="stBackend">—</span>
+  </div>
+</section>
+
+<main class="layout">
+  <div class="col-actions">
+    <!-- 步骤 1 抽排 -->
+    <article class="card" id="cardPump">
+      <div class="card-head">
+        <span class="step-no">1</span>
+        <h2>抽排推进</h2>
+        <span class="card-tag">S∈(0,20]，τ∈(0,5]</span>
+      </div>
+      <p class="card-desc">按抽排速率 S 与推进时长 τ 演化壁内氢浓度 c 与腔压 p；动作提交当前态。</p>
+      <div class="form-row">
+        <label>S 抽速
+          <input type="number" id="pumpS" value="10" step="0.1" min="0" max="20">
+        </label>
+        <label>τ 时长
+          <input type="number" id="pumpTau" value="0.6" step="0.05" min="0" max="5">
+        </label>
+        <button class="btn btn-primary" id="btnPump">抽排推进</button>
+      </div>
+      <div class="result" id="pumpResult" hidden></div>
+    </article>
+
+    <!-- 步骤 2 检漏 -->
+    <article class="card" id="cardCheck">
+      <div class="card-head">
+        <span class="step-no">2</span>
+        <h2>抽后检漏 · 关阀末压反演 L</h2>
+        <span class="card-tag">关阀 S=0，τ=1</span>
+      </div>
+      <p class="card-desc">填入关阀静置 1 单位后的实测末压 p<sub>end</sub>，台内反演非负漏率 L：L≤0.012 合格并提交关阀推进态；L&gt;0.012 禁封拒收；L&lt;0 即 L≥0 无解，保原态。</p>
+      <div class="form-row">
+        <label>关阀末压 p_end
+          <input type="number" id="checkP" value="0.529" step="0.001" min="0">
+        </label>
+        <button class="btn btn-primary" id="btnCheck">反演检漏</button>
+      </div>
+      <div class="quick-row">
+        <span>标定样例：</span>
+        <button class="chip" data-check="0.5">检 0.5（应拒）</button>
+        <button class="chip" data-check="0.529">0.529 → L≈0.008 合格</button>
+        <button class="chip" data-check="0.574">0.574 → L≈0.02 禁封</button>
+      </div>
+      <div class="result" id="checkResult" hidden></div>
+    </article>
+
+    <!-- 步骤 3 pm 规划 -->
+    <article class="card" id="cardPlan">
+      <div class="card-head">
+        <span class="step-no">3</span>
+        <h2>签放规划 · 最小补抽 τ</h2>
+        <span class="card-tag">合格后可用 · 不改态</span>
+      </div>
+      <p class="card-desc">填入签放压力阈值 pm&gt;0：以 S=10 补抽 τ∈[0,5]，再关阀静置 3，要求全程 p≤pm，求最小 τ。</p>
+      <div class="form-row">
+        <label>pm 阈值
+          <input type="number" id="planPm" value="0.18" step="0.01" min="0">
+        </label>
+        <button class="btn btn-primary" id="btnPlan">求最小 τ</button>
+      </div>
+      <div class="quick-row">
+        <span>标定样例：</span>
+        <button class="chip" data-pm="0.18">pm=0.18 → τ≈1.48</button>
+      </div>
+      <div class="result" id="planResult" hidden></div>
+    </article>
+
+    <!-- 标定自检结果 -->
+    <article class="card card-calib" id="cardCalib">
+      <div class="card-head">
+        <span class="step-no">✓</span>
+        <h2>题给标定序列自检</h2>
+        <span class="card-tag">容差 p±3e-3 · L±2e-3 · τ±0.03</span>
+      </div>
+      <div class="result" id="calibResult">
+        <p class="muted">点击右上角“标定序列自检”，在沙箱引擎中复现：抽(10,0.6)→0.045；检0.5拒、0.529→0.008合格；pm=0.18→1.48；再检0.574→0.02禁封。</p>
+      </div>
+    </article>
+  </div>
+
+  <div class="col-viz">
+    <article class="card viz-card">
+      <div class="card-head"><h2>壁内氢浓度场 c(x,y)</h2>
+        <span class="card-tag" id="fieldTag">64×64</span>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="heatmap" width="560" height="560"></canvas>
+      </div>
+      <div class="legend-row">
+        <span class="legend-bar"></span><span>c 低（脱氢）</span>
+        <span class="legend-sep"></span>
+        <span class="legend-core">▭ 芯区 D=0.02</span>
+        <span class="legend-flux">│ x=0 出壁面</span>
+      </div>
+    </article>
+    <article class="card viz-card">
+      <div class="card-head"><h2>腔压曲线 p(t)</h2><span class="card-tag" id="chartTag">等待动作</span></div>
+      <canvas id="chart" width="560" height="260"></canvas>
+    </article>
+    <article class="card">
+      <div class="card-head"><h2>操作审计</h2></div>
+      <ul class="audit" id="auditList"><li class="muted">暂无操作</li></ul>
+    </article>
+  </div>
+</main>
+
+<div id="toast" class="toast" hidden></div>
+<footer class="footer">
+  真空管签放台 · 纯标准库 HTTP 服务（numpy 可用时自动向量化加速）·
+  API：<code>GET /api/state</code> · <code>POST /api/pump</code> · <code>POST /api/check</code> ·
+  <code>POST /api/plan</code> · <code>POST /api/grid</code> · <code>POST /api/reset</code> ·
+  <code>POST /api/calibration</code> · <code>GET /api/field</code>
+</footer>
+<script src="/app.js"></script>
+</body>
+</html>

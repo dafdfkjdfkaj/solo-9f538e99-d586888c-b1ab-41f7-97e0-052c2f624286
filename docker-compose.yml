@@ -1,0 +1,28 @@
+services:
+  tube-signoff:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: tube-signoff:latest
+    container_name: tube-signoff-station
+    restart: unless-stopped
+    ports:
+      # 主端口 8000（Python 惯例），并同时暴露 8080 兼容常见探针
+      - "8000:8000"
+      - "8080:8080"
+    environment:
+      STATION_HOST: "0.0.0.0"
+      STATION_PORTS: "8000,8080"
+      STATION_STATE: "/data/state.json"
+      # 默认纯标准库后端：零第三方依赖、RSS≈15MiB、金标准序列各请求 ≤1.1s。
+      # 若镜像内已安装 numpy（见 Dockerfile 注释），可改为 auto/numpy 加速。
+      STATION_BACKEND: "pure"
+    volumes:
+      # 网格选择与签放状态重启保留
+      - ./data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; r=urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2); sys.exit(0 if r.status==200 else 1)"]
+      interval: 5s
+      timeout: 3s
+      start_period: 6s
+      retries: 12
